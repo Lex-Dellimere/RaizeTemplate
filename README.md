@@ -1,29 +1,38 @@
 # RaizeTemplate
 
-String templates for the raize web framework: HTML/text rendering with escaping and sections.
+String templates for the raize web framework: HTML and text rendering with escaping and sections.
 
-Package `raize_template`, part of [RaizeWeb](https://github.com/Lex-Dellimere/RaizeWeb), the raize
-umbrella. Most apps import the whole framework with `import "raize/raize";`; use this package
-directly when you only need this layer:
+Add it in `mbuild.mettle`:
 
 ```mettle
+fn deps() {
+  mb_dep_path("raize_template", "../raize_web/libs/template");
+}
+```
+
+```mettle
+import "std/io";
+import "raize_core/core";
 import "raize_template/template";
+
+fn main() -> int32 {
+  var decls: RzVarMap;
+  rz_vars_init(&decls);
+  rz_vars_set(&decls, "name", "");
+  var t: RzTemplate* = rz_template_new();
+  if (rz_template_compile(t, "Hello {{{{name}}!", &decls) != RZ_TPL_OK) { return 1; }
+  var vars: RzVarMap;
+  rz_vars_init(&vars);
+  rz_vars_set(&vars, "name", "world");
+  var s: string = rz_template_render(t, &vars);
+  println(s);
+  rz_str_free(s);
+  rz_template_free(t);
+  return 0;
+}
 ```
 
-Depends on: raize_core .
-
-## Build
-
-This repository is a git submodule of RaizeWeb at `libs/template`. Until the Mettle registry carries the raize
-packages, they are path dependencies on each other inside that checkout, so build from there:
-
-```bash
-git clone --recursive https://github.com/Lex-Dellimere/RaizeWeb.git raize_web
-cd raize_web/libs/template && mbuild check
-```
-
-The tests for every raize package run from RaizeWeb (`mbuild integration`); see its README for
-the few repositories it expects next to `raize_web`.
+The API reference is [docs/api.md](docs/api.md).
 
 ## License
 

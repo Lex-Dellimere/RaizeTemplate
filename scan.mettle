@@ -1,23 +1,9 @@
-// raize/template/scan — the one-pass syntax check and op emitter.
-//
-// This is the only place that reads template syntax. It runs at startup; a
-// refusal here means the process never serves the template. The grammar is
-// documented at the top of compile.mettle (the entry point) and in the
-// framework README entry for template/.
-//
-// Refusals carry a byte offset (RzTemplate.error_at) so a startup log can say
-// exactly where the template is broken: a missing '}}', an unclosed comment,
-// a section whose close tag names something else, a nested section (single
-// level is the whole contract), or a name that looks like an expression.
+// raize/template/scan: the one-pass syntax check and op emitter.
 
 import "std/mem";
 import "raize_core/str/str";
 import "vars";
 import "types";
-
-// ---------------------------------------------------------------------------
-// Scanning
-// ---------------------------------------------------------------------------
 
 struct RzName {
   off: int64;
@@ -38,9 +24,6 @@ fn rz_fail(t: RzTemplate*, code: int32, at: int64) -> int32 {
   return code;
 }
 
-// First byte of a name: A-Z, a-z or '_'. No digits: a bare number is more
-// likely a typo than an intentional key, and refusing it keeps the language
-// unambiguously non-numeric.
 fn rz_name_start(c: int32) -> bool {
   if (c == 95) { return true; }
   return rz_char_is_alpha(c);
@@ -52,8 +35,6 @@ fn rz_name_char(c: int32) -> bool {
   return rz_char_is_alpha(c);
 }
 
-// Trims SP/HTAB around the byte range. Newlines are not trimmed: a tag that
-// spans lines is refused as a bad name rather than silently accepted.
 fn rz_name_of(src: string, off: int64, end: int64) -> RzName {
   var n: RzName;
   n.off = off;
@@ -100,7 +81,6 @@ fn rz_name_eq(src: string, a_off: int64, a_len: int64, b_off: int64, b_len: int6
   return true;
 }
 
-// Index of the next byte that starts a tag: '{' followed by '{' or '#'.
 fn rz_find_tag(src: string, from: int64) -> int64 {
   var n: int64 = (int64)src.length;
   var i: int64 = from;
@@ -161,8 +141,6 @@ fn rz_ref_record(t: RzTemplate*, refs: RzTemplateRef*, count: int32*, n: RzName)
   return 0;
 }
 
-// Scans one level. Called recursively once per section, so `depth` is 0 or 1;
-// anything deeper is refused before it gets here.
 fn rz_scan_body(t: RzTemplate*, st: RzScan*, refs: RzTemplateRef*, ref_count: int32*) -> int32 {
   var src: string = st->src;
   var n: int64 = (int64)src.length;
@@ -176,7 +154,6 @@ fn rz_scan_body(t: RzTemplate*, st: RzScan*, refs: RzTemplateRef*, ref_count: in
     }
     if (rz_emit_text(t, st->pos, at) != 0) { return rz_fail(t, RZ_TPL_E_OPS, at); }
 
-    // {# comment #}
     if (src.chars[at + 1] == 35) {
       var cend: int64 = rz_str_find_from(src, "#}", at + 2);
       if (cend < 0) { return rz_fail(t, RZ_TPL_E_COMMENT, at); }
@@ -185,7 +162,6 @@ fn rz_scan_body(t: RzTemplate*, st: RzScan*, refs: RzTemplateRef*, ref_count: in
     }
 
     var p: int64 = at + 2;
-    // {{{ raw }}}
     if (p < n && src.chars[p] == 123) {
       var rend: int64 = rz_str_find_from(src, "}}}", p + 1);
       if (rend < 0) { return rz_fail(t, RZ_TPL_E_TAG, at); }
@@ -201,7 +177,6 @@ fn rz_scan_body(t: RzTemplate*, st: RzScan*, refs: RzTemplateRef*, ref_count: in
       continue;
     }
 
-    // {{#section}}
     if (p < n && src.chars[p] == 35) {
       if (st->in_section) { return rz_fail(t, RZ_TPL_E_SECTION, at); }
       var send: int64 = rz_str_find_from(src, "}}", p + 1);
@@ -227,7 +202,6 @@ fn rz_scan_body(t: RzTemplate*, st: RzScan*, refs: RzTemplateRef*, ref_count: in
       continue;
     }
 
-    // {{/section}}
     if (p < n && src.chars[p] == 47) {
       if (!st->in_section) { return rz_fail(t, RZ_TPL_E_SECTION, at); }
       var cend2: int64 = rz_str_find_from(src, "}}", p + 1);
@@ -241,7 +215,6 @@ fn rz_scan_body(t: RzTemplate*, st: RzScan*, refs: RzTemplateRef*, ref_count: in
       return RZ_TPL_OK;
     }
 
-    // {{name}} — the default, escaped substitution.
     var vend: int64 = rz_str_find_from(src, "}}", p);
     if (vend < 0) { return rz_fail(t, RZ_TPL_E_TAG, at); }
     var vn: RzName = rz_name_of(src, p, vend);

@@ -1,33 +1,4 @@
-// raize/template — load at startup, render per request.
-//
-// Phase choice, stated once: a template file is read and compiled **at
-// startup**, into memory the router owns for the life of the process. There is
-// no per-render file read. Three reasons, all specific to this codebase:
-//
-//   1. A request-time read can fail after the response has started; there is
-//      no exception to unwind with, so the handler would have to emit broken
-//      HTML or a late 500. Startup failure means the process refuses to serve
-//      (this is requirement 6).
-//   2. Mettle has no growing-buffer exception path. The file is read through a
-//      fixed 4 KiB chunk buffer and refused above RZ_TEMPLATE_MAX_BYTES
-//      (64 KiB); a template cannot exhaust the process.
-//   3. The compiled form is read-only. Every worker thread shares one
-//      RzTemplate pointer after startup, exactly like the router, so there is
-//      no lock in the render path.
-//
-// Render contract: render into a RzBuf and hand back one owned string.
-//   rz_template_render(t, vars)        -> owned string (free with
-//                                         rz_str_free) or a null view
-//   rz_template_render_into(t, vars, b)-> append to a caller buffer (the
-//                                         response body, for zero extra copy)
-// A failed render returns chars == 0, never a half-written buffer.
-//
-// A missing name renders empty. The variable map is the only source of values
-// at render time; the startup map (`decls`) is a *declaration* used for one
-// warning, not a fallback. See compile.mettle for the grammar and bounds.
-//
-// Creation: rz_template_new() returns a zeroed heap value. A caller-owned
-// stack RzTemplate must be zeroed with rz_template_init() before compiling.
+// raize/template: load at startup, render per request.
 
 import "std/io";
 import "std/mem";
@@ -65,10 +36,6 @@ export fn rz_template_src_len(t: RzTemplate*) -> int64 {
   return t->src_len;
 }
 
-// One startup report, idempotent: the second call is a no-op. It lists every
-// referenced name that was absent from the declared default map. Those names
-// will render empty, so the report is the only signal that a route forgot to
-// wire a value.
 export fn rz_template_report_undeclared(t: RzTemplate*) {
   if (t == 0 || t->reported) { return; }
   t->reported = true;
@@ -84,9 +51,6 @@ export fn rz_template_report_undeclared(t: RzTemplate*) {
   }
 }
 
-// Reads `path` (capped) and compiles it. Returns 0 or an RZ_TPL_* code; on
-// failure rz_template_ok(t) is false and the caller must not install a route.
-// A successful load also makes the one undeclared-variable report.
 export fn rz_template_load(t: RzTemplate*, path: string, decls: RzVarMap*) -> int32 {
   if (t == 0) { return RZ_TPL_E_ARG; }
   var plen: int64 = (int64)path.length;
@@ -139,15 +103,9 @@ export fn rz_template_load(t: RzTemplate*, path: string, decls: RzVarMap*) -> in
   return rc;
 }
 
-// Compile an in-memory source (tests, generated pages). Does not report; the
-// caller can call rz_template_report_undeclared explicitly.
 export fn rz_template_from_string(t: RzTemplate*, src: string, decls: RzVarMap*) -> int32 {
   return rz_template_compile(t, src, decls);
 }
-
-// ---------------------------------------------------------------------------
-// Rendering
-// ---------------------------------------------------------------------------
 
 fn rz_render_ops(t: RzTemplate*, vars: RzVarMap*, out: RzBuf*, from: int64, to: int64) -> int32 {
   var i: int64 = from;
@@ -171,8 +129,6 @@ fn rz_render_ops(t: RzTemplate*, vars: RzVarMap*, out: RzBuf*, from: int64, to: 
         var rc: int32 = rz_render_ops(t, vars, out, t->ops[i].a, body_end);
         if (rc != RZ_TPL_OK) { return rc; }
       }
-      // The body is either rendered by the recursive call or skipped; either
-      // way the outer walk continues after it, never through it.
       i = body_end;
       continue;
     }
@@ -187,9 +143,6 @@ export fn rz_template_render_into(t: RzTemplate*, vars: RzVarMap*, out: RzBuf*) 
   return rz_render_ops(t, vars, out, 0, (int64)t->op_count);
 }
 
-// Owned result: free exactly once with rz_str_free. A null view (chars==0)
-// means the template is not servable; length 0 with chars!=0 is a successful
-// empty render and is still safe to free.
 export fn rz_template_render(t: RzTemplate*, vars: RzVarMap*) -> string {
   var failed: string;
   failed.chars = 0;
@@ -203,11 +156,6 @@ export fn rz_template_render(t: RzTemplate*, vars: RzVarMap*) -> string {
   }
   return rz_buf_take(out);
 }
-
-// ---------------------------------------------------------------------------
-// Tests — every one runs in the compile-time interpreter:
-//   ./mettle-build/bin/mettle test framework/template/template.mettle
-// ---------------------------------------------------------------------------
 
 fn tpl_decls(name: string) -> RzVarMap* {
   var m: RzVarMap* = new RzVarMap;
@@ -246,8 +194,8 @@ fn tpl_decls(name: string) -> RzVarMap* {
   if (!rz_str_eq(rz_html_entity(34), "&quot;")) { return 4; }
   if (!rz_str_eq(rz_html_entity(39), "&#x27;")) { return 5; }
   if (!rz_str_eq(rz_html_entity(47), "&#x2F;")) { return 6; }
-  if (rz_html_entity(65).length != 0) { return 7; }   // 'A' untouched
-  if (rz_html_entity(32).length != 0) { return 8; }   // space untouched
+  if (rz_html_entity(65).length != 0) { return 7; }
+  if (rz_html_entity(32).length != 0) { return 8; }
   return 0;
 }
 
@@ -282,7 +230,7 @@ fn tpl_decls(name: string) -> RzVarMap* {
   if (rz_template_compile(t, "a{{# hidden {{{{name}} and {{{{#x}} #}b", &decls) != RZ_TPL_OK) {
     rz_template_free(t); return 2;
   }
-  if (t->undef_count != 0) { rz_template_free(t); return 3; }   // comments reference nothing
+  if (t->undef_count != 0) { rz_template_free(t); return 3; }
   var vars: RzVarMap;
   rz_vars_init(&vars);
   var s: string = rz_template_render(t, &vars);
@@ -319,7 +267,6 @@ fn tpl_decls(name: string) -> RzVarMap* {
   if (s2.length != 0) { rz_str_free(s2); rz_template_free(t); free((rawptr)decls); return 5; }
   rz_str_free(s2);
 
-  // a missing section name is false, not an error
   var missing: RzVarMap;
   rz_vars_init(&missing);
   var s3: string = rz_template_render(t, &missing);
@@ -340,13 +287,11 @@ fn tpl_decls(name: string) -> RzVarMap* {
   var s: string = rz_template_render(t, &vars);
   if (!rz_str_eq(s, "[]")) { rz_str_free(s); rz_template_free(t); return 4; }
   rz_str_free(s);
-  // reported once, idempotent
   if (t->reported) { rz_template_free(t); return 5; }
   rz_template_report_undeclared(t);
   if (!t->reported) { rz_template_free(t); return 6; }
   rz_template_report_undeclared(t);
   if (t->undef_count != 1) { rz_template_free(t); return 7; }
-  // declaring a default suppresses the startup warning
   var decls: RzVarMap;
   rz_vars_init(&decls);
   rz_vars_set(&decls, "nope", "");
@@ -367,7 +312,7 @@ fn tpl_decls(name: string) -> RzVarMap* {
   var vars: RzVarMap;
   rz_vars_init(&vars);
   var s: string = rz_template_render(t, &vars);
-  if (s.chars != 0) { rz_template_free(t); return 6; }   // refuses to emit broken HTML
+  if (s.chars != 0) { rz_template_free(t); return 6; }
 
   if (rz_template_compile(t, "{{# never closed", 0) != RZ_TPL_E_COMMENT) { rz_template_free(t); return 7; }
   if (rz_template_compile(t, "{{{{^inverted}}", 0) != RZ_TPL_E_DIRECTIVE) { rz_template_free(t); return 8; }
@@ -383,13 +328,11 @@ fn tpl_decls(name: string) -> RzVarMap* {
 @test fn t_rz_template_vars_limit() -> int32 {
   var m: RzVarMap;
   rz_vars_init(&m);
-  // Each name must live in its own bytes: RzVarMap borrows names, so reusing
-  // one scratch buffer would make every entry alias the last value written.
   var nb: uint8[128];
   var i: int32 = 0;
   while (i < RZ_TEMPLATE_MAX_VARS) {
     var at: int64 = (int64)i * 4;
-    nb[at] = 118;                      // 'v'
+    nb[at] = 118;
     nb[at + 1] = (uint8)(48 + i % 10);
     nb[at + 2] = (uint8)(48 + i / 10);
     var nm: string = rz_str_view(&nb[at], 3);
@@ -397,7 +340,7 @@ fn tpl_decls(name: string) -> RzVarMap* {
     i = i + 1;
   }
   if (rz_vars_count(&m) != RZ_TEMPLATE_MAX_VARS) { return 1; }
-  if (rz_vars_set(&m, "v99", "x") != -2) { return 2; }    // bounded, never grown
+  if (rz_vars_set(&m, "v99", "x") != -2) { return 2; }  // bounded, never grown
   if (rz_vars_set(&m, "", "x") != -1) { return 3; }
   if (rz_vars_set(0, "a", "x") != -1) { return 4; }
   if (!rz_vars_has(&m, "v00")) { return 5; }
@@ -408,18 +351,15 @@ fn tpl_decls(name: string) -> RzVarMap* {
 @test fn t_rz_template_name_cap() -> int32 {
   var t: RzTemplate* = rz_template_new();
   if (t == 0) { return 1; }
-  // 32 distinct references compile; the 33rd is refused by the same capacity
-  // as RzVarMap, so a template can never silently reference a name the map
-  // could not hold.
   var buf: uint8[256];
   var n: int64 = 0;
   var i: int32 = 0;
   while (i < RZ_TEMPLATE_MAX_VARS) {
-    buf[n] = 123; buf[n + 1] = 123;                    // {{
-    buf[n + 2] = 118;                                  // v
+    buf[n] = 123; buf[n + 1] = 123;
+    buf[n + 2] = 118;
     buf[n + 3] = (uint8)(48 + i / 10);
     buf[n + 4] = (uint8)(48 + i % 10);
-    buf[n + 5] = 125; buf[n + 6] = 125;                // }}
+    buf[n + 5] = 125; buf[n + 6] = 125;
     n = n + 7;
     i = i + 1;
   }
@@ -432,7 +372,7 @@ fn tpl_decls(name: string) -> RzVarMap* {
 
   buf[n] = 123; buf[n + 1] = 123;
   buf[n + 2] = 118;
-  buf[n + 3] = 51; buf[n + 4] = 50;                    // "v32", the 33rd
+  buf[n + 3] = 51; buf[n + 4] = 50;
   buf[n + 5] = 125; buf[n + 6] = 125;
   n = n + 7;
   if (rz_template_compile(t, rz_str_view(&buf[0], n), &decls) != RZ_TPL_E_NAME) {

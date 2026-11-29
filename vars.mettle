@@ -1,17 +1,4 @@
-// raize/template/vars — the variable map a template is rendered against.
-//
-// Fixed capacity, by design: RZ_TEMPLATE_MAX_VARS names. A struct field's
-// array extent must be a literal in Mettle, so the literal 32 below and the
-// constant must agree (t_rz_template_vars_limit asserts the boundary).
-//
-// Lifetime: the map *borrows* every name and value. It does not copy, so a
-// value may be a view into the request arena for the duration of one handler
-// call. If a map must outlive its source bytes (a startup default set, say),
-// the caller keeps the literals alive or copies with rz_str_dup.
-//
-// Lookup is a linear scan. At 32 entries that is fewer comparisons than a hash
-// would cost in setup, and it keeps the type allocation-free: an RzVarMap is
-// a stack value of 32 * 16 + 4 bytes, safe to build per request.
+// raize/template/vars: the variable map a template is rendered against.
 
 import "raize_core/str/str";
 
@@ -23,7 +10,6 @@ export struct RzVar {
   value: string;
 }
 
-// The literal 32 is RZ_TEMPLATE_MAX_VARS.
 export struct RzVarMap {
   items: RzVar[32];
   count: int32;
@@ -34,8 +20,6 @@ export fn rz_vars_init(m: RzVarMap*) {
   m->count = 0;
 }
 
-// 0 stored or replaced, -1 bad name, -2 full. Setting an existing name
-// replaces its value in place, keeping insertion order.
 export fn rz_vars_set(m: RzVarMap*, name: string, value: string) -> int32 {
   if (m == 0) { return -1; }
   var n: int64 = (int64)name.length;
@@ -57,10 +41,6 @@ export fn rz_vars_set(m: RzVarMap*, name: string, value: string) -> int32 {
   return 0;
 }
 
-// Empty view when absent. A present-but-empty value and a missing name are
-// deliberately indistinguishable at render time: both produce no output and
-// both make a section false. The startup check (compile.mettle) is what tells
-// a wiring mistake apart from an intentional empty value.
 export fn rz_vars_get(m: RzVarMap*, name: string) -> string {
   if (m == 0) { return rz_str_empty(); }
   var i: int32 = 0;

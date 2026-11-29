@@ -1,23 +1,4 @@
-// raize/template/types — the compiled form, its bounds, and its errors.
-//
-// Split out of compile.mettle so the scanner, the compile entry point and the
-// renderer each stay under the one-responsibility line budget. The ownership
-// rule lives here because this is where the type lives:
-//
-//   RzTemplate owns exactly two allocations, `src` (a NUL-terminated copy of
-//   the template text) and `ops` (RZ_TEMPLATE_MAX_OPS fixed-size op records).
-//   Both are made at startup by rz_template_compile and released by
-//   rz_template_reset / rz_template_free. Rendering allocates neither.
-//
-// Bounds are named constants, not implementation details:
-//
-//   RZ_TEMPLATE_MAX_BYTES  64 KiB of template source
-//   RZ_TEMPLATE_MAX_OPS    1024 compiled operations
-//   RZ_TEMPLATE_MAX_VARS   distinct names; 32, matching RzVarMap
-//   RZ_TEMPLATE_MAX_NAME   64 bytes in one name
-//
-// A struct field extent must be a literal in Mettle, so RzTemplate.undef is
-// written 32 and RZ_TEMPLATE_MAX_VARS must stay 32 (a test asserts it).
+// raize/template/types: the compiled form, its bounds, and its errors.
 
 import "std/mem";
 
@@ -44,10 +25,10 @@ export const RZ_OP_SECTION: int32 = 4;
 
 export struct RzTemplateOp {
   kind: int32;
-  name_off: int64;   // VAR/RAW/SECTION: name range in src
+  name_off: int64;
   name_len: int64;
-  a: int64;          // TEXT: offset      SECTION: first body op
-  b: int64;          // TEXT: length      SECTION: end body op (exclusive)
+  a: int64;
+  b: int64;
 }
 
 export struct RzTemplateRef {
@@ -55,22 +36,18 @@ export struct RzTemplateRef {
   len: int64;
 }
 
-// The literal 32 is RZ_TEMPLATE_MAX_VARS (a struct field extent cannot be a
-// constant in Mettle). t_rz_template_vars_limit asserts the boundary.
 export struct RzTemplate {
-  src: uint8*;                 // owned copy, NUL-terminated for diagnostics
+  src: uint8*;
   src_len: int64;
-  ops: RzTemplateOp*;          // owned, RZ_TEMPLATE_MAX_OPS entries
+  ops: RzTemplateOp*;
   op_count: int32;
-  error: int32;                // RZ_TPL_*; 0 means "safe to serve"
-  error_at: int64;             // byte offset of the first refusal
-  undef: RzTemplateRef[32];    // referenced names with no declared default
+  error: int32;
+  error_at: int64;
+  undef: RzTemplateRef[32];
   undef_count: int32;
-  reported: bool;              // the one startup report has been made
+  reported: bool;
 }
 
-// Frees the two owned buffers but leaves `error`/`error_at` intact, so a
-// failed compile can still be reported with its offset.
 export fn rz_template_release(t: RzTemplate*) {
   if (t->src != 0) {
     free(t->src);
