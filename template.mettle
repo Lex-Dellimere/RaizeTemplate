@@ -169,17 +169,28 @@ fn tpl_decls(name: string) -> RzVarMap* {
   if (t == 0) { return 1; }
   var decls: RzVarMap* = tpl_decls("name");
   if (rz_template_compile(t, "Hello {{{{name}}!", decls) != RZ_TPL_OK) {
-    rz_template_free(t); free((rawptr)decls); return 2;
+    rz_template_free(t);
+    free((rawptr)decls);
+    return 2;
   }
   var vars: RzVarMap;
   rz_vars_init(&vars);
   if (rz_vars_set(&vars, "name", "world") != 0) {
-    rz_template_free(t); free((rawptr)decls); return 3;
+    rz_template_free(t);
+    free((rawptr)decls);
+    return 3;
   }
   var s: string = rz_template_render(t, &vars);
-  if (s.chars == 0) { rz_template_free(t); free((rawptr)decls); return 4; }
+  if (s.chars == 0) {
+    rz_template_free(t);
+    free((rawptr)decls);
+    return 4;
+  }
   if (!rz_str_eq(s, "Hello world!")) {
-    rz_str_free(s); rz_template_free(t); free((rawptr)decls); return 5;
+    rz_str_free(s);
+    rz_template_free(t);
+    free((rawptr)decls);
+    return 5;
   }
   rz_str_free(s);
   rz_template_free(t);
@@ -205,16 +216,25 @@ fn tpl_decls(name: string) -> RzVarMap* {
   var decls: RzVarMap* = tpl_decls("v");
   rz_vars_set(decls, "raw", "");
   if (rz_template_compile(t, "{{{{v}}|{{{{{{raw}}}", decls) != RZ_TPL_OK) {
-    rz_template_free(t); free((rawptr)decls); return 2;
+    rz_template_free(t);
+    free((rawptr)decls);
+    return 2;
   }
   var vars: RzVarMap;
   rz_vars_init(&vars);
   rz_vars_set(&vars, "v", "a<b>c&d\"e'f/g");
   rz_vars_set(&vars, "raw", "<em>raw</em>");
   var s: string = rz_template_render(t, &vars);
-  if (s.chars == 0) { rz_template_free(t); free((rawptr)decls); return 3; }
+  if (s.chars == 0) {
+    rz_template_free(t);
+    free((rawptr)decls);
+    return 3;
+  }
   if (!rz_str_eq(s, "a&lt;b&gt;c&amp;d&quot;e&#x27;f&#x2F;g|<em>raw</em>")) {
-    rz_str_free(s); rz_template_free(t); free((rawptr)decls); return 4;
+    rz_str_free(s);
+    rz_template_free(t);
+    free((rawptr)decls);
+    return 4;
   }
   rz_str_free(s);
   rz_template_free(t);
@@ -228,13 +248,21 @@ fn tpl_decls(name: string) -> RzVarMap* {
   var decls: RzVarMap;
   rz_vars_init(&decls);
   if (rz_template_compile(t, "a{{# hidden {{{{name}} and {{{{#x}} #}b", &decls) != RZ_TPL_OK) {
-    rz_template_free(t); return 2;
+    rz_template_free(t);
+    return 2;
   }
-  if (t->undef_count != 0) { rz_template_free(t); return 3; }
+  if (t->undef_count != 0) {
+    rz_template_free(t);
+    return 3;
+  }
   var vars: RzVarMap;
   rz_vars_init(&vars);
   var s: string = rz_template_render(t, &vars);
-  if (!rz_str_eq(s, "ab")) { rz_str_free(s); rz_template_free(t); return 4; }
+  if (!rz_str_eq(s, "ab")) {
+    rz_str_free(s);
+    rz_template_free(t);
+    return 4;
+  }
   rz_str_free(s);
   rz_template_free(t);
   return 0;
@@ -246,7 +274,9 @@ fn tpl_decls(name: string) -> RzVarMap* {
   var decls: RzVarMap* = tpl_decls("show");
   rz_vars_set(decls, "name", "");
   if (rz_template_compile(t, "{{{{#show}}hi {{{{name}}{{{{/show}}", decls) != RZ_TPL_OK) {
-    rz_template_free(t); free((rawptr)decls); return 2;
+    rz_template_free(t);
+    free((rawptr)decls);
+    return 2;
   }
   var on: RzVarMap;
   rz_vars_init(&on);
@@ -254,7 +284,10 @@ fn tpl_decls(name: string) -> RzVarMap* {
   rz_vars_set(&on, "name", "ya");
   var s1: string = rz_template_render(t, &on);
   if (!rz_str_eq(s1, "hi ya")) {
-    rz_str_free(s1); rz_template_free(t); free((rawptr)decls); return 3;
+    rz_str_free(s1);
+    rz_template_free(t);
+    free((rawptr)decls);
+    return 3;
   }
   rz_str_free(s1);
 
@@ -263,14 +296,28 @@ fn tpl_decls(name: string) -> RzVarMap* {
   rz_vars_set(&off, "show", "");
   rz_vars_set(&off, "name", "ya");
   var s2: string = rz_template_render(t, &off);
-  if (s2.chars == 0) { rz_template_free(t); free((rawptr)decls); return 4; }
-  if (s2.length != 0) { rz_str_free(s2); rz_template_free(t); free((rawptr)decls); return 5; }
+  if (s2.chars == 0) {
+    rz_template_free(t);
+    free((rawptr)decls);
+    return 4;
+  }
+  if (s2.length != 0) {
+    rz_str_free(s2);
+    rz_template_free(t);
+    free((rawptr)decls);
+    return 5;
+  }
   rz_str_free(s2);
 
   var missing: RzVarMap;
   rz_vars_init(&missing);
   var s3: string = rz_template_render(t, &missing);
-  if (s3.length != 0) { rz_str_free(s3); rz_template_free(t); free((rawptr)decls); return 6; }
+  if (s3.length != 0) {
+    rz_str_free(s3);
+    rz_template_free(t);
+    free((rawptr)decls);
+    return 6;
+  }
   rz_str_free(s3);
   rz_template_free(t);
   free((rawptr)decls);
@@ -280,23 +327,48 @@ fn tpl_decls(name: string) -> RzVarMap* {
 @test fn t_rz_template_unknown_name() -> int32 {
   var t: RzTemplate* = rz_template_new();
   if (t == 0) { return 1; }
-  if (rz_template_compile(t, "[{{{{nope}}]", 0) != RZ_TPL_OK) { rz_template_free(t); return 2; }
-  if (t->undef_count != 1) { rz_template_free(t); return 3; }
+  if (rz_template_compile(t, "[{{{{nope}}]", 0) != RZ_TPL_OK) {
+    rz_template_free(t);
+    return 2;
+  }
+  if (t->undef_count != 1) {
+    rz_template_free(t);
+    return 3;
+  }
   var vars: RzVarMap;
   rz_vars_init(&vars);
   var s: string = rz_template_render(t, &vars);
-  if (!rz_str_eq(s, "[]")) { rz_str_free(s); rz_template_free(t); return 4; }
+  if (!rz_str_eq(s, "[]")) {
+    rz_str_free(s);
+    rz_template_free(t);
+    return 4;
+  }
   rz_str_free(s);
-  if (t->reported) { rz_template_free(t); return 5; }
+  if (t->reported) {
+    rz_template_free(t);
+    return 5;
+  }
   rz_template_report_undeclared(t);
-  if (!t->reported) { rz_template_free(t); return 6; }
+  if (!t->reported) {
+    rz_template_free(t);
+    return 6;
+  }
   rz_template_report_undeclared(t);
-  if (t->undef_count != 1) { rz_template_free(t); return 7; }
+  if (t->undef_count != 1) {
+    rz_template_free(t);
+    return 7;
+  }
   var decls: RzVarMap;
   rz_vars_init(&decls);
   rz_vars_set(&decls, "nope", "");
-  if (rz_template_compile(t, "[{{{{nope}}]", &decls) != RZ_TPL_OK) { rz_template_free(t); return 8; }
-  if (t->undef_count != 0) { rz_template_free(t); return 9; }
+  if (rz_template_compile(t, "[{{{{nope}}]", &decls) != RZ_TPL_OK) {
+    rz_template_free(t);
+    return 8;
+  }
+  if (t->undef_count != 0) {
+    rz_template_free(t);
+    return 9;
+  }
   rz_template_free(t);
   return 0;
 }
@@ -305,22 +377,58 @@ fn tpl_decls(name: string) -> RzVarMap* {
   var t: RzTemplate* = rz_template_new();
   if (t == 0) { return 1; }
   var rc: int32 = rz_template_compile(t, "{{{{name", 0);
-  if (rc != RZ_TPL_E_TAG) { rz_template_free(t); return 2; }
-  if (rz_template_ok(t)) { rz_template_free(t); return 3; }
-  if (rz_template_error(t) != RZ_TPL_E_TAG) { rz_template_free(t); return 4; }
-  if (rz_template_error_at(t) != 0) { rz_template_free(t); return 5; }
+  if (rc != RZ_TPL_E_TAG) {
+    rz_template_free(t);
+    return 2;
+  }
+  if (rz_template_ok(t)) {
+    rz_template_free(t);
+    return 3;
+  }
+  if (rz_template_error(t) != RZ_TPL_E_TAG) {
+    rz_template_free(t);
+    return 4;
+  }
+  if (rz_template_error_at(t) != 0) {
+    rz_template_free(t);
+    return 5;
+  }
   var vars: RzVarMap;
   rz_vars_init(&vars);
   var s: string = rz_template_render(t, &vars);
-  if (s.chars != 0) { rz_template_free(t); return 6; }
+  if (s.chars != 0) {
+    rz_template_free(t);
+    return 6;
+  }
 
-  if (rz_template_compile(t, "{{# never closed", 0) != RZ_TPL_E_COMMENT) { rz_template_free(t); return 7; }
-  if (rz_template_compile(t, "{{{{^inverted}}", 0) != RZ_TPL_E_DIRECTIVE) { rz_template_free(t); return 8; }
-  if (rz_template_compile(t, "{{{{a+b}}", 0) != RZ_TPL_E_NAME) { rz_template_free(t); return 9; }
-  if (rz_template_compile(t, "{{{{#a}}x", 0) != RZ_TPL_E_SECTION) { rz_template_free(t); return 10; }
-  if (rz_template_compile(t, "{{{{#a}}x{{{{/b}}", 0) != RZ_TPL_E_SECTION) { rz_template_free(t); return 11; }
-  if (rz_template_compile(t, "{{{{#a}}{{{{#b}}x{{{{/b}}{{{{/a}}", 0) != RZ_TPL_E_SECTION) { rz_template_free(t); return 12; }
-  if (rz_template_compile(t, "{{{{/a}}", 0) != RZ_TPL_E_SECTION) { rz_template_free(t); return 13; }
+  if (rz_template_compile(t, "{{# never closed", 0) != RZ_TPL_E_COMMENT) {
+    rz_template_free(t);
+    return 7;
+  }
+  if (rz_template_compile(t, "{{{{^inverted}}", 0) != RZ_TPL_E_DIRECTIVE) {
+    rz_template_free(t);
+    return 8;
+  }
+  if (rz_template_compile(t, "{{{{a+b}}", 0) != RZ_TPL_E_NAME) {
+    rz_template_free(t);
+    return 9;
+  }
+  if (rz_template_compile(t, "{{{{#a}}x", 0) != RZ_TPL_E_SECTION) {
+    rz_template_free(t);
+    return 10;
+  }
+  if (rz_template_compile(t, "{{{{#a}}x{{{{/b}}", 0) != RZ_TPL_E_SECTION) {
+    rz_template_free(t);
+    return 11;
+  }
+  if (rz_template_compile(t, "{{{{#a}}{{{{#b}}x{{{{/b}}{{{{/a}}", 0) != RZ_TPL_E_SECTION) {
+    rz_template_free(t);
+    return 12;
+  }
+  if (rz_template_compile(t, "{{{{/a}}", 0) != RZ_TPL_E_SECTION) {
+    rz_template_free(t);
+    return 13;
+  }
   rz_template_free(t);
   return 0;
 }
@@ -355,28 +463,38 @@ fn tpl_decls(name: string) -> RzVarMap* {
   var n: int64 = 0;
   var i: int32 = 0;
   while (i < RZ_TEMPLATE_MAX_VARS) {
-    buf[n] = 123; buf[n + 1] = 123;
+    buf[n] = 123;
+    buf[n + 1] = 123;
     buf[n + 2] = 118;
     buf[n + 3] = (uint8)(48 + i / 10);
     buf[n + 4] = (uint8)(48 + i % 10);
-    buf[n + 5] = 125; buf[n + 6] = 125;
+    buf[n + 5] = 125;
+    buf[n + 6] = 125;
     n = n + 7;
     i = i + 1;
   }
   var decls: RzVarMap;
   rz_vars_init(&decls);
   if (rz_template_compile(t, rz_str_view(&buf[0], n), &decls) != RZ_TPL_OK) {
-    rz_template_free(t); return 2;
+    rz_template_free(t);
+    return 2;
   }
-  if (t->undef_count != RZ_TEMPLATE_MAX_VARS) { rz_template_free(t); return 3; }
+  if (t->undef_count != RZ_TEMPLATE_MAX_VARS) {
+    rz_template_free(t);
+    return 3;
+  }
 
-  buf[n] = 123; buf[n + 1] = 123;
+  buf[n] = 123;
+  buf[n + 1] = 123;
   buf[n + 2] = 118;
-  buf[n + 3] = 51; buf[n + 4] = 50;
-  buf[n + 5] = 125; buf[n + 6] = 125;
+  buf[n + 3] = 51;
+  buf[n + 4] = 50;
+  buf[n + 5] = 125;
+  buf[n + 6] = 125;
   n = n + 7;
   if (rz_template_compile(t, rz_str_view(&buf[0], n), &decls) != RZ_TPL_E_NAME) {
-    rz_template_free(t); return 4;
+    rz_template_free(t);
+    return 4;
   }
   rz_template_free(t);
   return 0;
@@ -387,20 +505,34 @@ fn tpl_decls(name: string) -> RzVarMap* {
   if (t == 0) { return 1; }
   var decls: RzVarMap;
   rz_vars_init(&decls);
-  if (rz_template_compile(t, "a{{{{v}}b", &decls) != RZ_TPL_OK) { rz_template_free(t); return 2; }
+  if (rz_template_compile(t, "a{{{{v}}b", &decls) != RZ_TPL_OK) {
+    rz_template_free(t);
+    return 2;
+  }
   var vars: RzVarMap;
   rz_vars_init(&vars);
   rz_vars_set(&vars, "v", "X");
   var out: RzBuf* = rz_buf_new_cap(8);
-  if (out == 0) { rz_template_free(t); return 3; }
+  if (out == 0) {
+    rz_template_free(t);
+    return 3;
+  }
   if (rz_template_render_into(t, &vars, out) != RZ_TPL_OK) {
-    rz_buf_free(out); rz_template_free(t); return 4;
+    rz_buf_free(out);
+    rz_template_free(t);
+    return 4;
   }
   if (!rz_str_eq(rz_buf_str(out), "aXb")) {
-    rz_buf_free(out); rz_template_free(t); return 5;
+    rz_buf_free(out);
+    rz_template_free(t);
+    return 5;
   }
   var s: string = rz_buf_take(out);
-  if (!rz_str_eq(s, "aXb")) { rz_str_free(s); rz_template_free(t); return 6; }
+  if (!rz_str_eq(s, "aXb")) {
+    rz_str_free(s);
+    rz_template_free(t);
+    return 6;
+  }
   rz_str_free(s);
   rz_template_free(t);
   return 0;

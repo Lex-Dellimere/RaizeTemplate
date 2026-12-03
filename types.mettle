@@ -90,4 +90,3 @@ export fn rz_template_ok(t: RzTemplate*) -> bool {
   if (t == 0) { return false; }
   return t->error == RZ_TPL_OK;
 }
-

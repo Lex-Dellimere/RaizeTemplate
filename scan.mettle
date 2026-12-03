@@ -94,7 +94,14 @@ fn rz_find_tag(src: string, from: int64) -> int64 {
   return -1;
 }
 
-fn rz_emit_op(t: RzTemplate*, kind: int32, name_off: int64, name_len: int64, a: int64, b: int64) -> int32 {
+fn rz_emit_op(
+  t: RzTemplate*,
+  kind: int32,
+  name_off: int64,
+  name_len: int64,
+  a: int64,
+  b: int64
+) -> int32 {
   if (t->op_count >= RZ_TEMPLATE_MAX_OPS) { return -1; }
   var at: int32 = t->op_count;
   t->ops[at].kind = kind;
